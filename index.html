@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CrossTracker</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0d0d0d; color: #eee; margin: 0; }
+    .container { max-width: 420px; margin: 60px auto; padding: 20px; }
+    .card { background: #1a1a1a; padding: 32px; border-radius: 16px; }
+    h1 { text-align: center; margin: 0 0 20px; font-size: 28px; }
+    input { width: 100%; padding: 14px; margin: 10px 0; border: 1px solid #333; background: #222; color: #fff; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+    button { width: 100%; padding: 14px; margin-top: 12px; background: #fff; color: #000; border: none; border-radius: 8px; font-weight: 600; font-size: 16px; cursor: pointer; }
+    button:hover { background: #e0e0e0; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab { flex: 1; padding: 10px; background: #222; border: 1px solid #333; color: #aaa; border-radius: 8px; cursor: pointer; font-size: 15px; }
+    .tab.active { background: #fff; color: #000; border-color: #fff; }
+    .message { margin-top: 16px; text-align: center; min-height: 20px; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="container">
+    <div class="card" id="card">
+      <h1>CrossTracker</h1>
+      <div class="tabs">
+        <button class="tab active" id="btn-login" type="button">Entrar</button>
+        <button class="tab" id="btn-register" type="button">Registrarse</button>
+      </div>
+      <form id="form">
+        <input type="email" id="email" placeholder="Email" required>
+        <input type="password" id="password" placeholder="Contraseña" required minlength="6">
+        <button type="submit" id="submit">Entrar</button>
+      </form>
+      <p id="msg" class="message"></p>
+    </div>
+  </div>
+
+  <script>
+    const sb = window.supabase.createClient(
+      'https://mwwqtwduoxtzulutvshe.supabase.co',
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im13d3F0d2R1b3h0enVsdXR2c2hlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2NjQ4MDQsImV4cCI6MjExNDI0MDgwNH0.tHA-eOZ9fyorK85U1rxc8YwMuuM-Dmrc4JpU2bKb57o'
+    );
+
+    let mode = 'login';
+
+    document.getElementById('btn-login').onclick = () => {
+      mode = 'login';
+      document.getElementById('btn-login').classList.add('active');
+      document.getElementById('btn-register').classList.remove('active');
+      document.getElementById('submit').textContent = 'Entrar';
+      document.getElementById('msg').textContent = '';
+    };
+
+    document.getElementById('btn-register').onclick = () => {
+      mode = 'register';
+      document.getElementById('btn-register').classList.add('active');
+      document.getElementById('btn-login').classList.remove('active');
+      document.getElementById('submit').textContent = 'Registrarse';
+      document.getElementById('msg').textContent = '';
+    };
+
+    document.getElementById('form').onsubmit = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const msg = document.getElementById('msg');
+      msg.textContent = '';
+
+      try {
+        if (mode === 'register') {
+          const { error } = await sb.auth.signUp({ email, password });
+          if (error) throw error;
+          msg.style.color = '#4caf50';
+          msg.textContent = 'Cuenta creada. Ya puedes entrar.';
+        } else {
+          const { error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          document.getElementById('card').innerHTML = '<h2 style="text-align:center">Has entrado correctamente</h2><p style="text-align:center">Sesión activa</p><button onclick="sb.auth.signOut().then(() => location.reload())" style="margin-top:20px">Salir</button>';
+        }
+      } catch (err) {
+        msg.style.color = '#f44336';
+        msg.textContent = err.message;
+      }
+    };
+
+    sb.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        document.getElementById('card').innerHTML = '<h2 style="text-align:center">Has entrado correctamente</h2><p style="text-align:center">Sesión activa</p><button onclick="sb.auth.signOut().then(() => location.reload())" style="margin-top:20px">Salir</button>';
+      }
+    });
+  </script>
+</body>
+</html>
