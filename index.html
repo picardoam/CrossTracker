@@ -142,6 +142,9 @@
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im13d3F0d2R1b3h0enVsdXR2c2hlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2NjQ4MDQsImV4cCI6MjExNDI0MDgwNH0.tHA-eOZ9fyorK85U1rxc8YwMuuM-Dmrc4JpU2bKb57o'
     );
 
+    // Pon aquí tu API key de USDA (gratis en https://fdc.nal.usda.gov/api-key-signup.html)
+    const USDA_API_KEY = 'DEMO_KEY';
+
     let mode = 'login';
     let currentUser = null;
     let selectedFood = null;
@@ -211,21 +214,36 @@
       };
     });
 
-    // Nutrition
+    // Nutrition search (USDA + Open Food Facts)
     document.getElementById('search-btn').onclick = async () => {
       const q = document.getElementById('food-search').value.trim();
       if (!q) return;
       const div = document.getElementById('search-results');
       div.innerHTML = '<p>Buscando...</p>';
+
       try {
-        const off = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=6`);
-        const data = await off.json();
         let html = '';
-        (data.products || []).forEach(p => {
+
+        // USDA
+        if (USDA_API_KEY && USDA_API_KEY !== 'DEMO_KEY') {
+          const usdaRes = await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(q)}&pageSize=6&api_key=${USDA_API_KEY}`);
+          const usdaData = await usdaRes.json();
+          (usdaData.foods || []).forEach(f => {
+            const kcal = f.foodNutrients?.find(n => n.nutrientName === 'Energy')?.value || 0;
+            html += `<div class="result-item" data-name="${f.description}" data-kcal="${kcal}"><strong>${f.description}</strong> <small>(USDA)</small><br><small>${Math.round(kcal)} kcal / 100g</small></div>`;
+          });
+        }
+
+        // Open Food Facts
+        const offRes = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=6`);
+        const offData = await offRes.json();
+        (offData.products || []).forEach(p => {
           const kcal = p.nutriments?.['energy-kcal_100g'] || 0;
-          html += `<div class="result-item" data-name="${p.product_name || 'Producto'}" data-kcal="${kcal}"><strong>${p.product_name || 'Producto'}</strong><br><small>${Math.round(kcal)} kcal / 100g</small></div>`;
+          html += `<div class="result-item" data-name="${p.product_name || 'Producto'}" data-kcal="${kcal}"><strong>${p.product_name || 'Producto'}</strong> <small>(Open Food)</small><br><small>${Math.round(kcal)} kcal / 100g</small></div>`;
         });
+
         div.innerHTML = html || '<p>Sin resultados</p>';
+
         document.querySelectorAll('.result-item').forEach(item => {
           item.onclick = () => {
             document.querySelectorAll('.result-item').forEach(i => i.classList.remove('selected'));
